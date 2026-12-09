@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "EU Bike Parts Collector (Portugal)",
+  "version": "0.1.0",
+  "description": "Extract bike part search results and product prices from your active browser tab into the local Portugal Bike Parts Comparator.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Collect Bike Parts for Portugal Comparator",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.bike24.com/*",
+    "https://www.bike-discount.de/*",
+    "https://www.bike-components.com/*",
+    "https://www.tradeinn.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ]
+}

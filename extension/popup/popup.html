@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EU Bike Parts Collector</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div>
+          <h1>EU Bike Parts Collector</h1>
+          <p class="subtitle">Portugal Comparator (EUR • 23% VAT)</p>
+        </div>
+        <span id="backend-badge" class="badge badge-muted">Checking API...</span>
+      </header>
+
+      <section class="card backend-bar">
+        <label for="backend-url" class="label">Local Backend URL</label>
+        <div class="row">
+          <input
+            id="backend-url"
+            type="url"
+            value="http://127.0.0.1:8080"
+            spellcheck="false"
+          />
+          <button id="port-8080-btn" type="button" class="btn-chip">8080</button>
+          <button id="port-8000-btn" type="button" class="btn-chip">8000</button>
+        </div>
+      </section>
+
+      <section id="tab-info" class="card">
+        <div class="row-between">
+          <strong id="store-name">Inspecting active tab...</strong>
+          <span id="pt-badge" class="badge badge-muted">—</span>
+        </div>
+        <p id="tab-hint" class="muted"></p>
+      </section>
+
+      <section id="search-section" class="card hidden">
+        <div class="row-between">
+          <strong id="search-count">0 products found</strong>
+          <span class="badge badge-emerald">Search Page</span>
+        </div>
+        <div class="field">
+          <label for="search-query-input" class="label">Search Query (match app query)</label>
+          <input id="search-query-input" type="text" placeholder="e.g. Shimano CN-HG701" />
+        </div>
+        <ul id="results-preview" class="preview-list"></ul>
+        <button id="send-search-btn" type="button" class="btn-primary">
+          Send Results to App
+        </button>
+      </section>
+
+      <section id="product-section" class="card hidden">
+        <div class="row-between">
+          <strong>Product Page</strong>
+          <span class="badge badge-emerald">Single Item</span>
+        </div>
+        <div class="prod-box">
+          <div id="prod-title" class="prod-title"></div>
+          <div class="prod-meta">
+            <span id="prod-price" class="prod-price"></span>
+            <span id="prod-stock" class="muted"></span>
+          </div>
+          <div id="prod-mpn" class="muted mono"></div>
+        </div>
+
+        <div id="variant-wrap" class="field hidden">
+          <label for="variant-select" class="label">Variant</label>
+          <select id="variant-select"></select>
+        </div>
+
+        <div class="field">
+          <label for="cart-select" class="label">Target Cart</label>
+          <select id="cart-select"></select>
+        </div>
+
+        <div class="field">
+          <label for="slot-select" class="label">Target Slot</label>
+          <select id="slot-select"></select>
+        </div>
+
+        <div id="new-slot-fields" class="row">
+          <div class="field flex-1">
+            <label for="new-slot-label" class="label">New Slot Label</label>
+            <input id="new-slot-label" type="text" />
+          </div>
+          <div class="field qty-box">
+            <label for="new-slot-qty" class="label">Qty</label>
+            <input id="new-slot-qty" type="number" min="1" value="1" />
+          </div>
+        </div>
+
+        <div class="actions-col">
+          <button id="pin-product-btn" type="button" class="btn-primary">
+            Pin Product to Cart
+          </button>
+          <button id="send-single-search-btn" type="button" class="btn-secondary">
+            Also Add to Search Cache
+          </button>
+        </div>
+      </section>
+
+      <div id="status-banner" class="banner hidden" role="status" aria-live="polite"></div>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

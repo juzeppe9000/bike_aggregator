@@ -1,0 +1,50 @@
+settings:
+  search_cache_ttl_minutes: 60
+  price_refresh_ttl_minutes: 30
+  default_search_limit: 5
+  country: "PT"
+  vat_rate: 0.23
+
+stores:
+  bikeinn:
+    name: "Bikeinn (Tradeinn)"
+    base_url: "https://www.tradeinn.com/bikeinn/en"
+    enabled: true
+    shipping_pt:
+      model: "weight_range"
+      base_rate_eur: 5.99
+      max_rate_eur: 9.99
+      bulky_surcharge_eur: 15.00
+      notes: "Weight-based shipping to Portugal (est. €5.99–€9.99 for small parts); override per cart as needed."
+
+  bike24:
+    name: "Bike24"
+    base_url: "https://www.bike24.com/"
+    enabled: true
+    shipping_pt:
+      model: "tiered_threshold"
+      base_rate_eur: 9.99
+      threshold_eur: 250.00
+      above_threshold_rate_eur: 6.99
+      bulky_surcharge_eur: 20.00
+      notes: "€9.99 up to €250, €6.99 from €250+ to Portugal."
+
+  bike_discount:
+    name: "Bike-Discount"
+    base_url: "https://www.bike-discount.de/en"
+    enabled: true
+    shipping_pt:
+      model: "flat_rate"
+      base_rate_eur: 9.99
+      bulky_surcharge_eur: 20.00
+      notes: "Standard parcel to Portugal (~€9.99); bulky goods incur surcharge."
+
+  bike_components:
+    name: "Bike-Components"
+    base_url: "https://www.bike-components.com/en-eu"
+    enabled: true
+    shipping_pt:
+      model: "flat_rate"
+      base_rate_eur: 11.99
+      bulky_surcharge_eur: 0.00
+      notes: "Verified from bike-components.com/en-eu/help-support/shipping: €11.99 standard & bulky goods to Portugal (€89.99 complete bike haulage)."
