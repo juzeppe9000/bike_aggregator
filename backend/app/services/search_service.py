@@ -149,28 +149,29 @@ async def search_stores_concurrent(
                 store_row.pt_confirmed_at = fetch_time
                 session.add(store_row)
 
-                existing_cache = session.exec(
-                    select(SearchCache).where(
-                        SearchCache.store_id == sid,
-                        SearchCache.query_norm == q_norm,
-                    )
-                ).first()
-                serialized = json.dumps([r.model_dump() for r in res_or_exc], ensure_ascii=False)
-                if existing_cache is None:
-                    session.add(
-                        SearchCache(
-                            store_id=sid,
-                            query_norm=q_norm,
-                            results_json=serialized,
-                            fetched_at=fetch_time,
-                            expires_at=fetch_time + ttl,
+                if res_or_exc:
+                    existing_cache = session.exec(
+                        select(SearchCache).where(
+                            SearchCache.store_id == sid,
+                            SearchCache.query_norm == q_norm,
                         )
-                    )
-                else:
-                    existing_cache.results_json = serialized
-                    existing_cache.fetched_at = fetch_time
-                    existing_cache.expires_at = fetch_time + ttl
-                    session.add(existing_cache)
+                    ).first()
+                    serialized = json.dumps([r.model_dump() for r in res_or_exc], ensure_ascii=False)
+                    if existing_cache is None:
+                        session.add(
+                            SearchCache(
+                                store_id=sid,
+                                query_norm=q_norm,
+                                results_json=serialized,
+                                fetched_at=fetch_time,
+                                expires_at=fetch_time + ttl,
+                            )
+                        )
+                    else:
+                        existing_cache.results_json = serialized
+                        existing_cache.fetched_at = fetch_time
+                        existing_cache.expires_at = fetch_time + ttl
+                        session.add(existing_cache)
 
                 outcomes_by_id[sid] = StoreSearchOutcome(
                     store_id=sid,

@@ -125,23 +125,40 @@ Optional environment variable overrides (`backend/app/config.py`):
 - `BIKE_AGG_PROFILES_DIR` — path to Playwright persistent profiles (default `data/profiles`)
 
 ### Per-Store Browser Configuration
-Each store can use a different Playwright browser engine (`chromium`, `firefox`, or `webkit`), a system browser `channel` (such as `chrome`, `msedge`, or `chrome-beta`), a custom `executable_path`, and a `headless` toggle.
+Each store can be configured independently to run with a different Playwright browser engine, release channel, custom locally installed binary, or headless/headed mode:
 
-1. Install extra Playwright engines if you want to try them:
-   ```bash
-   .venv/bin/playwright install firefox webkit
-   ```
-2. Configure a store either in the UI (click the **Settings gear** icon on any store card in the top status bar) or in `config/stores.yaml`:
-   ```yaml
-   stores:
-     bike24:
-       browser:
-         engine: "firefox"         # chromium | firefox | webkit
-         channel: null             # e.g. "chrome" or "msedge" (ignored if executable_path is set)
-         executable_path: null     # e.g. "/Applications/Firefox.app/Contents/MacOS/firefox"
-         headless: true
-   ```
-   Each engine/channel/binary automatically gets its own isolated profile directory under `data/profiles/` so incompatible browser profiles do not collide.
+- **`engine`**: `"chromium"` (default), `"firefox"`, or `"webkit"`
+- **`channel`** *(optional)*: system browser release channel such as `"chrome"`, `"msedge"`, or `"chrome-beta"` (ignored when `executable_path` is set)
+- **`executable_path`** *(optional)*: path to a custom browser binary on your machine (must match the selected `engine` family)
+- **`headless`**: `true` (default) or `false` to show the browser window during automated searches
+
+#### 1. Install additional Playwright engines (optional)
+```bash
+.venv/bin/playwright install firefox webkit
+```
+
+#### 2. Configure via the UI or `config/stores.yaml`
+- **In the UI (applies immediately without restarting the backend):** click the **Settings gear** icon on any store card in the top status bar, edit **Browser Engine & Binary**, and click **Save Store Rules**. UI overrides are persisted in SQLite (`data/app.db`).
+- **In `config/stores.yaml` (defaults when no UI override is set):**
+  ```yaml
+  stores:
+    bike24:
+      browser:
+        engine: "firefox"         # chromium | firefox | webkit
+        channel: null             # e.g. "chrome" or "msedge" (ignored if executable_path is set)
+        executable_path: null     # custom binary path (see examples below)
+        headless: true
+  ```
+  To reset a store's UI/DB override back to `config/stores.yaml`, send `PATCH /api/stores/<store_id>` with `{"browser_config": {}}`.
+
+#### 3. Examples for `executable_path` (custom browser binaries)
+`executable_path` must point to the actual **executable binary** (not the folder or `.app` bundle directory), and `engine` must match the browser's family:
+- **macOS:** `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` (`chromium`) or `/Applications/Firefox.app/Contents/MacOS/firefox` (`firefox`)
+- **Linux:** `/usr/bin/google-chrome` (`chromium`) or `/usr/bin/firefox` (`firefox`)
+- **Windows:** `C:\Program Files\Google\Chrome\Application\chrome.exe` (`chromium`) or `C:\Program Files\Mozilla Firefox\firefox.exe` (`firefox`)
+
+#### 4. Profile isolation & Portugal confirmation
+Each `(store, engine, channel / executable_path)` combination automatically gets its own isolated profile directory under `data/profiles/` (`<store_id>` for default Chromium, `<store_id>__<key>` otherwise) so incompatible browser profiles never collide. Whenever you switch a store to a new engine or custom binary, run **Manual Setup** once in the UI if needed to confirm Portugal shipping (EUR, 23% PT VAT) in that new profile.
 
 ### Adding a new store adapter
 1. Create a new module in `backend/app/adapters/<store_id>.py` implementing `BaseStoreAdapter` (`ensure_portugal_context`, `search`, `get_product_details`) and decorate the class with `@register_adapter("<store_id>")`.
@@ -168,6 +185,8 @@ cd frontend && npm run build
 - **Python version / syntax errors on startup (`>=3.11` required)**
   Verify `.venv/bin/python --version` is Python **3.11+** (macOS system Python 3.9 is not supported). Recreate `.venv` with Python 3.11/3.12 if needed.
 - **Playwright fails with missing browser executable**
-  Run `.venv/bin/playwright install chromium` inside the activated or `.venv` Python environment.
+  Run `.venv/bin/playwright install` (or `.venv/bin/playwright install chromium firefox webkit`) inside the project root after installing or upgrading Playwright.
+- **`spawn ... EACCES` when using a custom `executable_path`**
+  Verify `executable_path` points directly to the executable file (for example `.../Contents/MacOS/firefox` on macOS rather than a folder or `.app` bundle) and that the binary has execute permissions (`chmod +x`).
 - **Port `8000` or `5173` already in use**
   Pass `--port 8001` to `uvicorn` (and update `frontend/vite.config.ts` proxy target if needed) or stop the conflicting process using `lsof -i :8000` / `lsof -i :5173`.

@@ -191,19 +191,145 @@
     const results = [];
     const seenUrls = new Set();
 
+    const NON_SELLING_CLASS_RE =
+      /^(?:list-price.*|.*(?:pseudo|rrp|uvp|old[-_]?price|strike|crossed|reference[-_]?price|unit[-_]?price|price[-_]?unit).*)$/i;
+    const RRP_OR_UNIT_LINE_RE =
+      /\b(?:rrp|uvp|list\s*price|instead\s*of|was)\b|\/\s*(?:l|kg|g|ml|m|100\s*[gml])\b/i;
+    const INLINE_RRP_RE =
+      /(?:rrp|uvp|list\s*price|instead\s*of|was)\*?\s*:?\s*(?:€\s*\d{1,4}(?:[.,]\d{3})*(?:[.,]\d{2})|\d{1,4}(?:[.,]\d{3})*(?:[.,]\d{2})\s*€)/gi;
+    const INLINE_UNIT_RE =
+      /(?:€\s*\d{1,4}(?:[.,]\d{3})*(?:[.,]\d{2})|\d{1,4}(?:[.,]\d{3})*(?:[.,]\d{2})\s*€)\s*\/\s*(?:l|kg|g|ml|m|100\s*[gml])\b/gi;
+    const FROM_RE = /\b(?:from|ab)\b/i;
+    const FULL_EUR_GLOBAL_RE =
+      /(?:€\s*\d{1,4}(?:[.,]\d{3})*(?:[.,]\d{2})|\d{1,4}(?:[.,]\d{3})*(?:[.,]\d{2})\s*€)/g;
+
+    function cleanText(s) {
+      return String(s || "").replace(/\u00a0/g, " ").trim();
+    }
+
+    function normalizeSpaces(s) {
+      return String(s || "").replace(/[\u00a0\s]+/g, " ").trim();
+    }
+
+    function isNonSellingEl(el) {
+      if (!el || el.nodeType !== 1) return false;
+      const tag = (el.tagName || "").toLowerCase();
+      if (tag === "s" || tag === "del" || tag === "strike") return true;
+      if (el.classList) {
+        for (const cls of el.classList) {
+          // Preserve Shopware's wrapper class `with-list-price`
+          if (NON_SELLING_CLASS_RE.test(cls)) return true;
+        }
+      }
+      return false;
+    }
+
+    function stripNonSellingNodes(clone) {
+      if (!clone || clone.nodeType !== 1) return;
+      const toRemove = [];
+      for (const el of clone.querySelectorAll("*")) {
+        if (isNonSellingEl(el)) {
+          toRemove.push(el);
+          continue;
+        }
+        const txt = normalizeSpaces(el.textContent || "");
+        if (
+          txt.length > 0 &&
+          txt.length < 100 &&
+          el.children.length <= 2 &&
+          /^(?:rrp|uvp|list\s*price|instead\s*of|was)\b/i.test(txt)
+        ) {
+          const matches = txt.match(FULL_EUR_GLOBAL_RE) || [];
+          if (matches.length <= 1) {
+            toRemove.push(el);
+          }
+        }
+      }
+      for (const el of toRemove) {
+        el.remove();
+      }
+    }
+
+    function extractPriceTextNoRrp(rawText) {
+      const cleaned = normalizeSpaces(
+        String(rawText || "")
+          .replace(/\u00a0/g, " ")
+          .replace(INLINE_RRP_RE, " ")
+          .replace(INLINE_UNIT_RE, " ")
+      );
+      const m = cleaned.match(FULL_EUR_RE);
+      return m ? m[0] : null;
+    }
+
+    function pickSellingPrice(node) {
+      const prioritySelectors = [
+        ".product-detail-price",
+        ".product-price",
+        ".price--default",
+        ".price--discount",
+        "[itemprop='price']",
+        "[data-testid*='price' i]",
+      ];
+      for (const sel of prioritySelectors) {
+        for (const el of node.querySelectorAll(sel)) {
+          if (isNonSellingEl(el) || el.closest("s, del, strike")) continue;
+          const clone = el.cloneNode(true);
+          stripNonSellingNodes(clone);
+          const raw = normalizeSpaces(clone.textContent || "");
+          const pText = extractPriceTextNoRrp(raw);
+          const priceEur = pText ? parseEurPrice(pText) : null;
+          if (priceEur !== null) {
+            const origText = normalizeSpaces(el.textContent || "");
+            return {
+              priceEur,
+              isFrom: FROM_RE.test(raw) || FROM_RE.test(origText),
+            };
+          }
+        }
+      }
+
+      const liveLines = cleanText(node.innerText || "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const sellingLines = liveLines.filter(
+        (l) => FULL_EUR_RE.test(l) && !RRP_OR_UNIT_LINE_RE.test(l)
+      );
+      const fromLine = sellingLines.find((l) => FROM_RE.test(l));
+      if (fromLine) {
+        const m = fromLine.match(FULL_EUR_RE);
+        const p = m ? parseEurPrice(m[0]) : null;
+        if (p !== null) return { priceEur: p, isFrom: true };
+      }
+      if (sellingLines.length > 0) {
+        const m = sellingLines[0].match(FULL_EUR_RE);
+        const p = m ? parseEurPrice(m[0]) : null;
+        if (p !== null) return { priceEur: p, isFrom: FROM_RE.test(sellingLines[0]) };
+      }
+
+      const rootClone = node.cloneNode(true);
+      stripNonSellingNodes(rootClone);
+      const cloneText = normalizeSpaces(rootClone.textContent || "");
+      const cloneMatch = extractPriceTextNoRrp(cloneText);
+      const clonePrice = cloneMatch ? parseEurPrice(cloneMatch) : null;
+      if (clonePrice !== null) {
+        return { priceEur: clonePrice, isFrom: FROM_RE.test(cloneText) };
+      }
+      return { priceEur: null, isFrom: false };
+    }
+
     function pushCard(node, linkEl) {
       const href = linkEl?.href || "";
       if (!href || seenUrls.has(href)) return;
-      const text = (node.innerText || "").trim();
-      const priceMatch = text.match(FULL_EUR_RE);
-      const priceEur = priceMatch ? parseEurPrice(priceMatch[0]) : null;
+      const text = cleanText(node.innerText || "");
+      const { priceEur, isFrom } = pickSellingPrice(node);
       if (priceEur === null) return;
 
       const lines = text
         .split("\n")
-        .map((l) => l.trim())
+        .map((l) => cleanText(l))
         .filter(Boolean);
-      const linkText = (linkEl?.innerText || "").trim();
+      const linkText = cleanText(linkEl?.innerText || "");
       const title =
         (linkText.length > 6 && !/€/.test(linkText) ? linkText : "") ||
         lines.find(
@@ -217,7 +343,11 @@
 
       seenUrls.add(href);
       const stockInfo = parseStockFromText(text);
-      const img = node.querySelector("img")?.getAttribute("src") || node.querySelector("img")?.getAttribute("data-src") || null;
+      const img =
+        node.querySelector("img")?.currentSrc ||
+        node.querySelector("img")?.getAttribute("src") ||
+        node.querySelector("img")?.getAttribute("data-src") ||
+        null;
       results.push({
         store_id: storeId,
         title: title.slice(0, 200),
@@ -225,8 +355,8 @@
         in_stock: stockInfo.in_stock,
         stock_text: stockInfo.stock_text,
         product_url: href,
-        image_url: img,
-        variant_label: null,
+        image_url: img && !img.startsWith("data:image/") ? img : null,
+        variant_label: isFrom ? "From (multiple options)" : null,
         mpn: null,
         vat_included_pt: true,
       });
@@ -236,10 +366,12 @@
       const nodes = document.querySelectorAll(sel);
       for (const node of nodes) {
         const link =
+          (node.matches("a[href]") ? node : null) ||
           node.querySelector("a.product-name") ||
           node.querySelector("a.product--title") ||
           node.querySelector("a[href*='/p']") ||
-          node.querySelector("a[href]");
+          node.querySelector("a[href]") ||
+          node.closest("a[href]");
         pushCard(node, link);
         if (results.length >= 25) break;
       }
@@ -250,7 +382,7 @@
     if (results.length === 0) {
       const linkSelector =
         storeId === "bike24"
-          ? "a[href*='/p'][href$='.html'], a[href*='/p']"
+          ? "a[href*='/p'][href*='.html'], a[href*='/p']"
           : storeId === "bike_components"
             ? "a[href*='/p/']"
             : storeId === "bikeinn"
@@ -258,7 +390,20 @@
               : "a[href*='/en/']";
       for (const a of document.querySelectorAll(linkSelector)) {
         if (storeId === "bikeinn" && !/\/\d{5,}\/p/.test(a.href)) continue;
-        const container = a.closest("article, li, div") || a.parentElement;
+        let container = a;
+        if (storeId === "bike24") {
+          for (let depth = 0; depth < 6 && container; depth++) {
+            const pCount = container.querySelectorAll("a[href*='/p'][href*='.html']").length;
+            if (pCount > 1) {
+              container = null;
+              break;
+            }
+            if (FULL_EUR_RE.test(cleanText(container.innerText || ""))) break;
+            container = container.parentElement;
+          }
+        } else {
+          container = a.closest("article, li, div") || a.parentElement;
+        }
         if (container) {
           pushCard(container, a);
         }

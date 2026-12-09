@@ -170,6 +170,50 @@ def test_search_caching_and_bot_blocked_handling(client: TestClient) -> None:
     assert _FakeOkAdapter.calls > calls_after_first
 
 
+def test_empty_search_results_are_not_cached(client: TestClient) -> None:
+    reg = client.app.state.registry  # type: ignore[attr-defined]
+
+    class _CountingEmptyAdapter(BaseStoreAdapter):
+        calls: int = 0
+
+        async def ensure_portugal_context(self, page) -> bool:
+            return True
+
+        async def search(self, query: str, limit: int = 5) -> list[SearchResult]:
+            type(self).calls += 1
+            return []
+
+        async def get_product_details(self, url: str) -> ProductSnapshot:
+            raise NotImplementedError
+
+    ad = reg.get("bike24")
+    assert ad is not None
+    reg._adapters["bike24"] = _CountingEmptyAdapter(
+        store_id="bike24",
+        name=ad.name,
+        base_url=ad.base_url,
+        shipping_rule=ad.shipping_rule,
+        browser_manager=ad.browser_manager,
+    )
+
+    r1 = client.post(
+        "/api/search",
+        json={"query": "sram 90 derailleur", "store_ids": ["bike24"]},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["stores"][0]["cached"] is False
+    assert r1.json()["stores"][0]["results"] == []
+    assert _CountingEmptyAdapter.calls == 1
+
+    r2 = client.post(
+        "/api/search",
+        json={"query": "sram 90 derailleur", "store_ids": ["bike24"]},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["stores"][0]["cached"] is False
+    assert _CountingEmptyAdapter.calls == 2
+
+
 def test_cart_crud_pin_override_refresh_and_optimize(client: TestClient) -> None:
     c = client.post("/api/carts", json={"name": "Gravel Build", "description": "PT build"}).json()
     cid = c["id"]
