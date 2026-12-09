@@ -124,6 +124,25 @@ Optional environment variable overrides (`backend/app/config.py`):
 - `BIKE_AGG_DB_PATH` — path to SQLite DB (default `data/app.db`)
 - `BIKE_AGG_PROFILES_DIR` — path to Playwright persistent profiles (default `data/profiles`)
 
+### Per-Store Browser Configuration
+Each store can use a different Playwright browser engine (`chromium`, `firefox`, or `webkit`), a system browser `channel` (such as `chrome`, `msedge`, or `chrome-beta`), a custom `executable_path`, and a `headless` toggle.
+
+1. Install extra Playwright engines if you want to try them:
+   ```bash
+   .venv/bin/playwright install firefox webkit
+   ```
+2. Configure a store either in the UI (click the **Settings gear** icon on any store card in the top status bar) or in `config/stores.yaml`:
+   ```yaml
+   stores:
+     bike24:
+       browser:
+         engine: "firefox"         # chromium | firefox | webkit
+         channel: null             # e.g. "chrome" or "msedge" (ignored if executable_path is set)
+         executable_path: null     # e.g. "/Applications/Firefox.app/Contents/MacOS/firefox"
+         headless: true
+   ```
+   Each engine/channel/binary automatically gets its own isolated profile directory under `data/profiles/` so incompatible browser profiles do not collide.
+
 ### Adding a new store adapter
 1. Create a new module in `backend/app/adapters/<store_id>.py` implementing `BaseStoreAdapter` (`ensure_portugal_context`, `search`, `get_product_details`) and decorate the class with `@register_adapter("<store_id>")`.
 2. Add the store metadata and `shipping_pt` rule to `config/stores.yaml`.

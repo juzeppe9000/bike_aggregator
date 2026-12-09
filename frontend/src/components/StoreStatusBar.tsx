@@ -7,7 +7,13 @@ import {
   Settings,
   ShieldAlert,
 } from "lucide-react";
-import type { ShippingRuleConfig, StorePatch, StoreRead } from "../api/types";
+import type {
+  BrowserConfig,
+  BrowserEngine,
+  ShippingRuleConfig,
+  StorePatch,
+  StoreRead,
+} from "../api/types";
 import { formatShippingRuleShort } from "../utils/format";
 import { ModalDialog } from "./ModalDialog";
 
@@ -29,22 +35,37 @@ export function StoreStatusBar({
   const [editingStore, setEditingStore] = useState<StoreRead | null>(null);
   const [enabledDraft, setEnabledDraft] = useState(true);
   const [ruleDraft, setRuleDraft] = useState<ShippingRuleConfig | null>(null);
+  const [browserDraft, setBrowserDraft] = useState<BrowserConfig | null>(null);
   const [saving, setSaving] = useState(false);
 
   const openSettings = (store: StoreRead) => {
     setEditingStore(store);
     setEnabledDraft(store.enabled);
     setRuleDraft({ ...store.shipping_rules });
+    setBrowserDraft({
+      engine: store.browser_config?.engine ?? "chromium",
+      channel: store.browser_config?.channel ?? null,
+      executable_path: store.browser_config?.executable_path ?? null,
+      headless: store.browser_config?.headless ?? true,
+    });
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingStore || !ruleDraft) return;
+    if (!editingStore || !ruleDraft || !browserDraft) return;
     setSaving(true);
     try {
       await onUpdateStore(editingStore.id, {
         enabled: enabledDraft,
         shipping_rules: ruleDraft,
+        browser_config: {
+          engine: browserDraft.engine,
+          channel: browserDraft.channel?.trim() ? browserDraft.channel.trim() : null,
+          executable_path: browserDraft.executable_path?.trim()
+            ? browserDraft.executable_path.trim()
+            : null,
+          headless: browserDraft.headless,
+        },
       });
       setEditingStore(null);
     } finally {
@@ -106,6 +127,15 @@ export function StoreStatusBar({
                       {store.shipping_rules.bulky_surcharge_eur > 0
                         ? ` (+€${store.shipping_rules.bulky_surcharge_eur.toFixed(0)} bulky)`
                         : ""}
+                    </div>
+                    <div className="mt-0.5 truncate text-[11px] text-slate-500">
+                      Browser: <span className="font-medium text-slate-700">{store.browser_config?.engine ?? "chromium"}</span>
+                      {store.browser_config?.executable_path
+                        ? " • custom"
+                        : store.browser_config?.channel
+                          ? ` • ${store.browser_config.channel}`
+                          : ""}
+                      {store.browser_config && !store.browser_config.headless ? " (headed)" : ""}
                     </div>
                   </div>
                   <button
@@ -176,7 +206,7 @@ export function StoreStatusBar({
         onClose={() => setEditingStore(null)}
         title={editingStore ? `${editingStore.name} — Settings & PT Shipping` : "Store Settings"}
       >
-        {editingStore && ruleDraft && (
+        {editingStore && ruleDraft && browserDraft && (
           <form onSubmit={handleSaveSettings} className="space-y-4 text-sm">
             <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
               <input
@@ -344,6 +374,88 @@ export function StoreStatusBar({
                 onChange={(e) => setRuleDraft({ ...ruleDraft, notes: e.target.value })}
                 className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm"
               />
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Browser Engine & Binary
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="browser-engine" className="mb-1 block text-xs font-medium text-slate-700">
+                    Engine
+                  </label>
+                  <select
+                    id="browser-engine"
+                    name="browser_engine"
+                    value={browserDraft.engine}
+                    onChange={(e) =>
+                      setBrowserDraft({
+                        ...browserDraft,
+                        engine: e.target.value as BrowserEngine,
+                      })
+                    }
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
+                  >
+                    <option value="chromium">chromium</option>
+                    <option value="firefox">firefox</option>
+                    <option value="webkit">webkit</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="browser-channel" className="mb-1 block text-xs font-medium text-slate-700">
+                    Channel (optional)
+                  </label>
+                  <input
+                    id="browser-channel"
+                    name="browser_channel"
+                    type="text"
+                    placeholder="chrome, msedge, chrome-beta"
+                    value={browserDraft.channel ?? ""}
+                    onChange={(e) =>
+                      setBrowserDraft({ ...browserDraft, channel: e.target.value })
+                    }
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="browser-exec" className="mb-1 block text-xs font-medium text-slate-700">
+                  Custom Executable Path (optional)
+                </label>
+                <input
+                  id="browser-exec"
+                  name="browser_executable_path"
+                  type="text"
+                  placeholder="/Applications/Firefox.app/Contents/MacOS/firefox"
+                  value={browserDraft.executable_path ?? ""}
+                  onChange={(e) =>
+                    setBrowserDraft({ ...browserDraft, executable_path: e.target.value })
+                  }
+                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm font-mono text-xs"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Overrides Channel when set. Each engine/binary uses its own isolated profile folder.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  id="browser-headless"
+                  name="browser_headless"
+                  type="checkbox"
+                  checked={browserDraft.headless}
+                  onChange={(e) =>
+                    setBrowserDraft({ ...browserDraft, headless: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-emerald-600"
+                />
+                <label htmlFor="browser-headless" className="text-xs font-medium text-slate-800">
+                  Run automated fetches headless
+                </label>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">

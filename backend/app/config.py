@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "stores.yaml"
@@ -28,6 +28,23 @@ class ShippingRuleConfig(BaseModel):
     notes: str = ""
 
 
+class BrowserConfig(BaseModel):
+    """Per-store Playwright browser engine and binary configuration."""
+
+    engine: Literal["chromium", "firefox", "webkit"] = "chromium"
+    channel: str | None = None
+    executable_path: str | None = None
+    headless: bool = True
+
+    @field_validator("channel", "executable_path", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
+
 class StoreConfig(BaseModel):
     """Store entry defined in config/stores.yaml."""
 
@@ -35,6 +52,7 @@ class StoreConfig(BaseModel):
     base_url: str
     enabled: bool = True
     shipping_pt: ShippingRuleConfig = Field(default_factory=ShippingRuleConfig)
+    browser: BrowserConfig = Field(default_factory=BrowserConfig)
 
 
 class GlobalSettingsConfig(BaseModel):

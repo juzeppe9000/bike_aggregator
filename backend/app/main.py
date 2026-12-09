@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import Session
 
 from app.adapters.registry import AdapterRegistry
 from app.api.carts import router as carts_router
@@ -14,14 +15,20 @@ from app.api.search import router as search_router
 from app.api.stores import router as stores_router
 from app.browser.manager import BrowserSessionManager
 from app.config import load_yaml_config
-from app.db import init_db
+from app.db import get_engine, init_db, list_all_stores, resolve_store_browser_config
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    browser_manager = BrowserSessionManager()
-    registry = AdapterRegistry(browser_manager=browser_manager, yaml_config=load_yaml_config())
+    yaml_cfg = load_yaml_config()
+    with Session(get_engine()) as session:
+        store_configs = {
+            s.id: resolve_store_browser_config(s, yaml_cfg)
+            for s in list_all_stores(session)
+        }
+    browser_manager = BrowserSessionManager(store_configs=store_configs)
+    registry = AdapterRegistry(browser_manager=browser_manager, yaml_config=yaml_cfg)
     app.state.browser_manager = browser_manager
     app.state.registry = registry
     try:

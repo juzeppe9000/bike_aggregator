@@ -6,11 +6,11 @@ import json
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.config import get_db_path, load_yaml_config
+from app.config import AppYamlConfig, BrowserConfig, get_db_path, load_yaml_config
 from app.models import Store
 
 
@@ -77,9 +77,43 @@ def sync_stores_from_yaml(session: Session) -> None:
     session.commit()
 
 
+def _ensure_schema_migrations(engine: Engine) -> None:
+    """Apply lightweight additive SQLite migrations for existing local databases."""
+    with engine.begin() as conn:
+        cols = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(stores)")).fetchall()
+        }
+        if "browser_config_json" not in cols:
+            conn.execute(
+                text("ALTER TABLE stores ADD COLUMN browser_config_json TEXT NOT NULL DEFAULT '{}'")
+            )
+
+
+def resolve_store_browser_config(
+    store: Store,
+    yaml_cfg: AppYamlConfig | None = None,
+) -> BrowserConfig:
+    """Return effective BrowserConfig: DB override if non-empty, else YAML default."""
+    raw_json = (store.browser_config_json or "").strip()
+    if raw_json and raw_json != "{}":
+        try:
+            parsed = json.loads(raw_json)
+            if isinstance(parsed, dict) and parsed:
+                return BrowserConfig.model_validate(parsed)
+        except Exception:
+            pass
+    cfg = yaml_cfg or load_yaml_config()
+    store_cfg = cfg.stores.get(store.id)
+    if store_cfg is not None:
+        return store_cfg.browser
+    return BrowserConfig()
+
+
 def init_db(engine: Engine | None = None) -> None:
     target_engine = engine or get_engine()
     SQLModel.metadata.create_all(target_engine)
+    _ensure_schema_migrations(target_engine)
     with Session(target_engine) as session:
         sync_stores_from_yaml(session)
 

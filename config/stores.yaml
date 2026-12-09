@@ -6,10 +6,18 @@ settings:
   vat_rate: 0.23
 
 stores:
+  # Optional per-store `browser` settings:
+  #   engine: "chromium" | "firefox" | "webkit"
+  #   channel: null (e.g. "chrome", "msedge", "chrome-beta")
+  #   executable_path: null (custom binary path; overrides channel when set)
+  #   headless: true
   bikeinn:
     name: "Bikeinn (Tradeinn)"
     base_url: "https://www.tradeinn.com/bikeinn/en"
     enabled: true
+    browser:
+      engine: "chromium"
+      headless: true
     shipping_pt:
       model: "weight_range"
       base_rate_eur: 5.99
@@ -21,6 +29,9 @@ stores:
     name: "Bike24"
     base_url: "https://www.bike24.com/"
     enabled: true
+    browser:
+      engine: "chromium"
+      headless: true
     shipping_pt:
       model: "tiered_threshold"
       base_rate_eur: 9.99
@@ -33,6 +44,9 @@ stores:
     name: "Bike-Discount"
     base_url: "https://www.bike-discount.de/en"
     enabled: true
+    browser:
+      engine: "chromium"
+      headless: true
     shipping_pt:
       model: "flat_rate"
       base_rate_eur: 9.99
@@ -43,6 +57,9 @@ stores:
     name: "Bike-Components"
     base_url: "https://www.bike-components.com/en-eu"
     enabled: true
+    browser:
+      engine: "chromium"
+      headless: true
     shipping_pt:
       model: "flat_rate"
       base_rate_eur: 11.99

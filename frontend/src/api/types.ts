@@ -10,6 +10,15 @@ export interface ShippingRuleConfig {
   notes: string;
 }
 
+export type BrowserEngine = "chromium" | "firefox" | "webkit";
+
+export interface BrowserConfig {
+  engine: BrowserEngine;
+  channel: string | null;
+  executable_path: string | null;
+  headless: boolean;
+}
+
 export interface StoreRead {
   id: string;
   name: string;
@@ -20,12 +29,14 @@ export interface StoreRead {
   last_status: "unknown" | "ok" | "bot_blocked" | "error" | string;
   last_error: string | null;
   shipping_rules: ShippingRuleConfig;
+  browser_config: BrowserConfig;
   manual_session_active: boolean;
 }
 
 export interface StorePatch {
   enabled?: boolean;
   shipping_rules?: ShippingRuleConfig;
+  browser_config?: BrowserConfig;
 }
 
 export interface ManualSetupStartResponse {

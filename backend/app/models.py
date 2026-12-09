@@ -32,6 +32,7 @@ class Store(SQLModel, table=True):
     last_status: str = SQLField(default="unknown", max_length=32)
     last_error: str | None = SQLField(default=None)
     shipping_rules_json: str = SQLField(default="{}")
+    browser_config_json: str = SQLField(default="{}")
 
 
 class SearchCache(SQLModel, table=True):
@@ -142,12 +143,14 @@ class StoreRead(BaseModel):
     last_status: str
     last_error: str | None
     shipping_rules: dict[str, Any]
+    browser_config: dict[str, Any]
     manual_session_active: bool = False
 
 
 class StorePatch(BaseModel):
     enabled: bool | None = None
     shipping_rules: dict[str, Any] | None = None
+    browser_config: dict[str, Any] | None = None
 
 
 class ManualSetupStartResponse(BaseModel):

@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import ValidationError
 from sqlmodel import Session
 
 from app.browser.manager import BrowserSessionManager
-from app.config import ShippingRuleConfig
-from app.db import get_session, list_all_stores
+from app.config import BrowserConfig, ShippingRuleConfig, load_yaml_config
+from app.db import get_session, list_all_stores, resolve_store_browser_config
 from app.models import (
     ManualSetupFinishRequest,
     ManualSetupStartResponse,
@@ -37,6 +38,7 @@ def _to_store_read(store: Store, browser_manager: BrowserSessionManager) -> Stor
         last_status=store.last_status,
         last_error=store.last_error,
         shipping_rules=rules,
+        browser_config=browser_manager.get_store_config(store.id).model_dump(),
         manual_session_active=browser_manager.is_manual_session_active(store.id),
     )
 
@@ -67,6 +69,20 @@ def update_store(
         adapter = request.app.state.registry.get(store_id)
         if adapter is not None:
             adapter.shipping_rule = validated
+
+    if payload.browser_config is not None:
+        browser_manager: BrowserSessionManager = request.app.state.browser_manager
+        if payload.browser_config == {}:
+            store.browser_config_json = "{}"
+            effective = resolve_store_browser_config(store, load_yaml_config())
+            browser_manager.set_store_config(store_id, effective)
+        else:
+            try:
+                validated_browser = BrowserConfig.model_validate(payload.browser_config)
+            except ValidationError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            store.browser_config_json = json.dumps(validated_browser.model_dump())
+            browser_manager.set_store_config(store_id, validated_browser)
 
     session.add(store)
     session.commit()

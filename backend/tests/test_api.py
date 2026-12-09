@@ -102,6 +102,45 @@ def test_health_and_stores(client: TestClient) -> None:
     assert len(stores) == 4
     ids = {s["id"] for s in stores}
     assert ids == {"bikeinn", "bike24", "bike_discount", "bike_components"}
+    for s in stores:
+        assert s["browser_config"]["engine"] == "chromium"
+        assert s["browser_config"]["headless"] is True
+
+
+def test_store_browser_config_patch_and_validation(client: TestClient) -> None:
+    resp = client.patch(
+        "/api/stores/bike24",
+        json={
+            "browser_config": {
+                "engine": "firefox",
+                "channel": "  ",
+                "executable_path": None,
+                "headless": False,
+            }
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["browser_config"] == {
+        "engine": "firefox",
+        "channel": None,
+        "executable_path": None,
+        "headless": False,
+    }
+
+    stores = {s["id"]: s for s in client.get("/api/stores").json()}
+    assert stores["bike24"]["browser_config"]["engine"] == "firefox"
+    assert stores["bike24"]["browser_config"]["headless"] is False
+
+    bad = client.patch(
+        "/api/stores/bike24",
+        json={"browser_config": {"engine": "invalid-engine"}},
+    )
+    assert bad.status_code == 422
+
+    reset_resp = client.patch("/api/stores/bike24", json={"browser_config": {}})
+    assert reset_resp.status_code == 200
+    assert reset_resp.json()["browser_config"]["engine"] == "chromium"
 
 
 def test_search_caching_and_bot_blocked_handling(client: TestClient) -> None:
